@@ -1,6 +1,6 @@
 // Для GitHub Pages вставьте объект firebaseConfig из настроек веб-приложения. AIzaSyACrqPIpPINaBfGxZdGzz2SFIE13YKAiLE
 export const firebaseConfig = {
-  apiKey: "AIzaSyACrqPIpPINaBfGxZdGzz2SFIE13YKAilE",
+  apiKey: "AIzaSyACrqPIpPINaBfGxZdGzz2SFIE13YKAiLE",
   authDomain: "okno-5.firebaseapp.com",
   databaseURL: "https://okno-5-default-rtdb.europe-west1.firebasedatabase.app",
   projectId: "okno-5",
