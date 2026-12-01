@@ -1,6 +1,6 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {getAuth,signInAnonymously} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import {getDatabase,ref,get,set,update,onValue,onChildAdded} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+import {getDatabase,ref,get,set,update,onValue,onChildAdded,onChildChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 import {create,visible,act} from './engine.js';
 export async function connect(config,mode,room,render){
 const app=initializeApp(config),auth=getAuth(app);await auth.authStateReady();if(!auth.currentUser)await signInAnonymously(auth);
@@ -10,7 +10,9 @@ function run(fn){const job=queue.then(fn);queue=job.catch(()=>{});return job}
 async function commit(next,extra={}){const changes={state:JSON.stringify(next),public:JSON.stringify(visible(next,'')),...extra};for(const key of Object.keys(next.members))changes['views/'+key]=JSON.stringify(visible(next,key));await update(root,changes);state=next;render({...visible(next,''),admin:next})}
 if(mode==='host'){const owner=(await get(at('owner'))).val();if(!owner)await set(at('owner'),id);else if(owner!==id)throw Error('Этой комнатой управляет другой ведущий');
 const old=(await get(at('state'))).val();await commit(old?JSON.parse(old):create());
-onChildAdded(at('requests'),snap=>run(async()=>{let msg;try{msg=JSON.parse(snap.val());const next=structuredClone(state);act(next,snap.key,msg.action);await commit(next,{['requests/'+snap.key]:null,['answers/'+snap.key]:JSON.stringify({token:msg.token})})}catch(e){await update(root,{['requests/'+snap.key]:null,['answers/'+snap.key]:JSON.stringify({token:msg?.token,error:e.message})})}}));
+const handleReq=snap=>run(async()=>{if(!snap.exists())return;let msg;try{msg=JSON.parse(snap.val());const next=structuredClone(state);act(next,snap.key,msg.action);await commit(next,{['requests/'+snap.key]:null,['answers/'+snap.key]:JSON.stringify({token:msg.token})})}catch(e){await update(root,{['requests/'+snap.key]:null,['answers/'+snap.key]:JSON.stringify({token:msg?.token,error:e.message})})}});
+onChildAdded(at('requests'),handleReq);
+onChildChanged(at('requests'),handleReq);
 return a=>run(async()=>{let next=structuredClone(state);act(next,id,a,true);await commit(next)})}
 let personal;onValue(at('public'),snap=>{if(snap.exists()&&!personal)render(JSON.parse(snap.val()))});
 if(mode==='player')onValue(at('views/'+id),snap=>{if(snap.exists()){personal=JSON.parse(snap.val());render(personal)}});
