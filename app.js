@@ -1,4 +1,4 @@
-import {teams,roles,goals,news,scenarios,cards,shocks,stages,mins,tableName} from './engine.js';
+import {free,teams,roles,goals,news,scenarios,cards,shocks,stages,mins,tableName} from './engine.js';
 import {firebaseConfig,theory,roleNotes} from './config.js';
 import {QR} from './qr.js';
 const $=s=>document.querySelector(s),app=$('#app'),params=new URLSearchParams(location.search),mode=['host','project'].includes(params.get('mode'))?params.get('mode'):'player';
@@ -43,7 +43,7 @@ function url(which,lan=false){const u=new URL(lan&&s?.lan?s.lan:location.href);u
 const link=(u,t)=>'<a class="btn" target="_blank" rel="noopener" href="'+esc(u)+'">'+esc(t)+'</a>';
 function qr(){const canvas=$('canvas.qr');if(!canvas)return;let q=new QR(-1,1);q.addData(url('player',true));q.make();let n=q.getModuleCount(),z=5;canvas.width=canvas.height=(n+8)*z;let c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#112244';for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(q.isDark(i,j))c.fillRect((j+4)*z,(i+4)*z,z,z)}
 const invitation=()=>'<canvas class="qr" aria-label="QR-код комнаты"></canvas><p>Код комнаты <b class="room-badge">'+room+'</b></p>';
-const instructions=['Смотрим теорию на проекторе.','Выберите стол и роль. В команде до пяти человек.','У вас восемь карт и шесть свободных очков. Сформулируйте цель первой версии.','Соберите версию, проведите минутный Daily и зафиксируйте результат.','Тестировщики проходят сценарий соседней команды. Остальные прогнозируют затруднения и обсуждают отзыв.','Прочитайте данные региона и отзыв. Договоритесь об одном изменении в работе команды.','Предлагайте обмен вслух. На телефонах передавайте по одной карте вслепую. Доступны две сделки и одна проверка.','Уточните цель, учтите форс-мажор и выберите, что отложить.','Доработайте сервис. Новые задачи должны уложиться в четыре очка.','Проверьте чужую версию по сценарию новой цели.','Владелец продукта передаёт голос команды.','Сопоставьте цели, отзывы и итоговые решения.','Что лично вы предложили и что изменилось для посетителя?'];
+const instructions=['Смотрим теорию на проекторе.','Выберите стол и роль. В команде до пяти человек.','У вас восемь карт и шесть свободных очков. Сформулируйте цель первой версии.','Соберите версию, проведите минутный Daily и зафиксируйте результат.','Тестировщики проходят сценарий соседней команды. Остальные прогнозируют затруднения и обсуждают отзыв.','Прочитайте данные региона и отзыв. Договоритесь об одном изменении в работе команды.','Предлагайте обмен вслух. На телефонах передавайте по одной карте вслепую. Доступны две сделки и одна проверка.','Уточните цель, учтите форс-мажор и выберите, что отложить.','Доработайте сервис. Новые задачи должны уложиться в четыре очка.','Проверьте чужую версию по сценарию новой цели.','Scrum-мастер передаёт голос команды.','Сопоставьте цели, отзывы и итоговые решения.','Что лично вы предложили и что изменилось для посетителя?'];
 
 function renderSlide(idx){
   const slide=theory[idx]||theory[0];
@@ -70,7 +70,7 @@ function project(){
 }
 
 function standings(){let act=activeList(),sorted=s.final.map((x,i)=>({...x,i})).filter(x=>act.includes(x.i)).sort((a,b)=>b.total-a.total);return section('Результаты команд',pick(sorted,(x,j)=>'<div class="card"><strong>'+teams[x.i]+'</strong><span>'+tableName(x.i)+(s.winners?.includes(x.i)?' · Победитель':'')+'<br>'+goals[x.goal]+'<br><small>Игра '+x.base+'/10 · голоса '+x.votes+' · доверие '+x.trust+'</small></span><b>'+x.total+'</b></div>'))+(s.spot>=0?section('Досье · '+tableName(s.spot),'<p>'+goals[s.final[s.spot].goal]+' · '+shocks[s.final[s.spot].shock]+'</p>Стартовая рука: '+names(s.final[s.spot].initial)+'<p>Первая версия: '+names(s.final[s.spot].versions[0])+'</p>Вторая версия: '+names(s.final[s.spot].versions[1])):'')}
-const names=ids=>(ids||[]).map(i=>cards[i][0]).join(', ')||'Только базовые возможности';
+const names=ids=>[...new Set(ids||[])].map(i=>cards[i][0]).join(', ')||'Только базовые возможности';
 function join(){
   return '<h2>Ваш стол</h2><p>Выберите свободную роль или войдите в ВИП-ложу для наблюдения.</p>'
     +field('name','Имя',s.me?.name||'')+sel('team','Команда',pick(teams,(_,i)=>opt(i,tableName(i)+' · '+s.roster.filter(x=>x.team===i).length+'/5'))+opt(4,'ВИП-ложа · '+(s.observerSeats?.length?'1/1':'0/1')))
@@ -89,7 +89,7 @@ function updateRoleNote(){
   if($('#role-note'))$('#role-note').textContent=val('role')?roleNotes[num('role')]:'Свободных ролей за столом нет.';
 }
 function build(){let g=s.group,p=s.phase,r=p>=7?1:0,editable=can([0,2])&&!g.v[r];
-return section('Версия '+(r+1),'<p>Обсудите решение всем столом. Сборщик сохраняет выбор карт, владелец продукта формулирует цель и фиксирует версию.</p><p>Обязательные задачи оплачены · вход через Госуслуги (2), согласие (1), региональный отчёт (1).</p>'+(r?'<p>Уже работает: '+names(g.v[0])+'</p>':'')+(editable?([2,7].includes(p)?'<p class="choice-summary">Посетитель может [действие], чтобы [какую проблему это решает]. Например: «Посетитель может проверить комплект документов, чтобы не приходить повторно». Не просто перечисляйте карточки.</p>':'')+field('aim','Цель спринта',g.aim[r])+pick(g.hand.filter(c=>!(g.v[0]||[]).includes(c)),c=>'<label class="card"><input type="checkbox" name="task" value="'+c+'" '+(g.draft[r].includes(c)?'checked':'')+'><span>'+cards[c][0]+'<small class="card-desc">'+cards[c][2]+'</small></span><small>'+cards[c][1]+' оч.</small></label>')+'<p class="choice-summary" id="budget"></p>'+(r?field('why','Что откладываем и почему?',g.why,true):'')+'<div class="actions">'+btn('draft','Сохранить выбор','',[2,7].includes(p))+([3,8].includes(p)?btn('fix','Зафиксировать версию','',true):'')+'</div>':'<p>'+esc(g.aim[r])+'</p><p>'+names(g.v[r]||g.draft[r])+'</p><small>'+ (g.v[r]?'✓ Версия зафиксирована':'Выбор сохраняет сборщик или владелец продукта')+'</small>'+(g.v[r]&&[3,8].includes(p)&&can([0,2])?'<div class="actions">'+btn('unfix','Изменить версию')+'</div>':'')))}
+return section('Версия '+(r+1),'<p>Обсудите решение всем столом. Сборщик сохраняет выбор карт, владелец продукта формулирует цель и фиксирует версию.</p><p>Обязательные задачи оплачены · вход через Госуслуги (2), согласие (1), региональный отчёт (1).</p>'+(r?'<p>Уже работает: '+names(g.v[0])+'</p>':'')+(editable?([2,7].includes(p)?'<p class="choice-summary">Посетитель может [действие], чтобы [какую проблему это решает]. Например: «Посетитель может проверить комплект документов, чтобы не приходить повторно». Не просто перечисляйте карточки.</p>':'')+field('aim','Цель спринта',g.aim[r])+pick([...new Set(g.hand)].filter(c=>!(g.v[0]||[]).includes(c)),c=>'<label class="card"><input type="checkbox" name="task" value="'+c+'" '+(g.draft[r].includes(c)?'checked':'')+'><span>'+cards[c][0]+'<small class="card-desc">'+cards[c][2]+'</small></span><small>'+cards[c][1]+' оч.</small></label>')+'<p class="choice-summary" id="budget"></p>'+(r?field('why','Что откладываем и почему?',g.why,true):'')+'<div class="actions">'+btn('draft','Сохранить выбор','',[2,7].includes(p))+([3,8].includes(p)?btn('fix','Зафиксировать версию','',true):'')+'</div>':'<p>'+esc(g.aim[r])+'</p><p>'+names(g.v[r]||g.draft[r])+'</p><small>'+ (g.v[r]?'✓ Версия зафиксирована':'Выбор сохраняет сборщик или владелец продукта')+'</small>'+(g.v[r]&&[3,8].includes(p)&&can([0,2])?'<div class="actions">'+btn('unfix','Изменить версию')+'</div>':'')))}
 function refreshSummaries() {
   const daily=$('[data-k=daily]');
   if(daily)daily.disabled=document.querySelectorAll('[name=daily]:checked').length!==3;
@@ -127,7 +127,7 @@ function tradeOptions(name,title,items,label){
 }
 function exchange(){
   const g=s.group,partners=activeList().filter(i=>i!==s.me.team);
-  const available=g.hand.filter(id=>!(g.v[0]||[]).includes(id));
+  const available=[...new Set(g.hand)].filter(id=>free(g,id));
   let body='<p class="trade-status">Сделки: '+g.trades+' из 2'+(s.outgoing!=null?' · Ждём ответа от стола '+teams[s.outgoing]+'…':'')+'</p>';
   if(can([3])&&g.trades<2&&partners.length&&available.length){
     body+=tradeOptions('give','Какую карту отдаём?',available,id=>cards[id][0])
@@ -147,7 +147,7 @@ const hostTips=[
   'Объявите форс-мажор. Спросите, что команда отложит и почему.',
   'Напомните про Daily, личный вклад и фиксацию второй версии.',
   'Попросите проверить сервис по новой цели района и привести пример в отзыве.',
-  'Дайте столам обсудить прототипы. Один стол передаёт один голос за другой стол.',
+  'Питч-баттл по каждому району: 30 секунд на защиту решения Scrum-мастером, 15 секунд на вердикт тестировщика соседнего стола и 15 секунд на ответ Scrum-мастера. Затем каждый стол голосует за один чужой сервис.',
   'Откройте досье и сопоставьте первую и вторую версии с отзывами посетителей.',
   'Попросите каждого записать свой вклад. Завершите оценки и выгрузите ведомость.'
 ];
@@ -167,7 +167,7 @@ function nextTask(p,m){
   if(p===4||p===9)return can([4])?'Пройдите сценарий соседей на телефоне и передайте отзыв.':'Предскажите, где посетителю будет трудно, и обсудите полученный отзыв.';
   if(p===5)return can([1])?'Запишите одно изменение в работе команды.':'Предложите изменение по итогам теста.';
   if(p===6)return can([3])?'Выберите карту на отдачу и договоритесь с другим районом.':'Помогите переговорщику определить, какие карты нужны новой цели.';
-  if(p===10)return can([0])?'Передайте общий голос за другой стол.':'Обсудите с владельцем продукта, чей сервис удобнее.';
+  if(p===10)return can([1])?'Передайте общий голос за другой стол.':'Обсудите со Scrum-мастером, чей сервис удобнее.';
   return p===11?'Сравните результат вашего района с поставленной целью.':'Запишите личное решение и его результат для посетителя.';
 }
 function dailyView(g,r){
@@ -177,7 +177,7 @@ function dailyView(g,r){
     +'<button data-k="daily" disabled>Daily проведён</button>');
 }
 function regionView(g,p){
-  return '<div class="ticket"><small>НОВАЯ ЦЕЛЬ ВАШЕГО РАЙОНА ОТ РЕГИОНА</small><h3>'+goals[g.goal]+'</h3><p>'+news[g.goal]+'</p><p>Добудьте 3 подходящие карты на Бирже.</p>'
+  return '<div class="ticket"><small>НОВАЯ ЦЕЛЬ ВАШЕГО РАЙОНА ОТ РЕГИОНА</small><h3>'+goals[g.goal]+'</h3><p>'+news[g.goal]+'</p><p>Для цели нужно 3 подходящие карты: одна уже есть у вас на старте, ещё 2 добудьте на Бирже.</p>'
     +(p>=7?'<hr><small>ФОРС-МАЖОР (забирает 2 из 6 очков во 2-м спринте)</small><h3>'+shocks[g.shock]+'</h3>':'')+'</div>';
 }
 function observerView(){
@@ -199,7 +199,7 @@ function player(){
     +([7,8].includes(p)?section('Мой вклад','<p>Личное поле каждого участника (идёт в индивидуальную оценку): какую конкретную идею или изменение вы предложили команде во 2-м спринте и почему?</p>'+savedAnswer('idea','Моё предложение',m.idea,'Сохранить предложение')):'')
     +(s.test?testView():'')+(p>=4&&g.reviews[0]?section('Отзыв о первой версии',esc(g.reviews[0].note)):'')
     +(p===5?(can([1])?savedAnswer('retro','Что изменим в работе команды?',g.retro,'Сохранить ретроспективу'):esc(g.retro)):'')
-    +(p===6?exchange():'')+(p===10&&can([0])?section('Голос команды','<p>Обсудите за столом, чей сервис оказался самым удобным на тестировании, и передайте один общий голос команды (за себя голосовать нельзя). Победитель получает +1 балл.</p>'+voteView(partners)):'')
+    +(p===6?exchange():'')+(p===10?section('Голос команды','<p>'+hostTips[10]+'</p>'+pick(s.voteSummary||[],(v,i)=>i===m.team?'':'<article class="choice-summary"><h4>'+tableName(i)+'</h4><p>Цель региона: '+esc(v.goal)+'</p><p>Цель спринта: '+esc(v.aim||'Не указана')+'</p><p>Выпущено: '+(v.features?names(v.features):'Версия не зафиксирована')+'</p></article>')+(can([1])?voteView(partners):'')):'')
     +(p>=11?standings():'')+(p===12?section('Личная карточка',savedAnswer('reflection','Что вы сделали в своей роли? Что изменили бы?',m.reflection,'Сохранить ответ')):'')
     +(p>=2?'<details><summary>Карты нашей команды и все задачи игры</summary><p>Рука — 8 доступных команде карт. Каталог — все 15 карт игры с привязкой к целям.</p><p>'+names(g.hand)+'</p>'+pick(cards,(c,i)=>'<div class="card"><span>'+c[0]+'<small class="card-desc">'+c[2]+'</small></span><small>'+c[1]+' оч. · '+(i<3?'универсальная':goals[Math.floor((i-3)/3)])+'</small></div>')+'</details>':'');
 }
@@ -467,7 +467,9 @@ if(['retro','reflection','idea'].includes(k))a.note=val(k);
 if(k==='offer'||k==='accept')Object.assign(a,{card:Number($('[name=give]:checked')?.value),from:+n,to:Number($('[name=partner]:checked')?.value)});
 if(k==='vote')a.to=num('vote');if(k==='check')Object.assign(a,{from:num('from'),to:num('to'),claim:val('claim'),truth:+n===1});
 if(k==='grade')Object.assign(a,{who:n,scores:[0,1,2,3].map(i=>num('g'+n+i))});
-busy=true;try{await send(a);say('Сохранено')}catch(err){say(err.message)}finally{busy=false}};
+const trading=k==='offer'||k==='accept',label=b.textContent;
+if(trading){b.disabled=true;b.textContent=k==='offer'?'Отправка...':'Принимаем...'}
+busy=true;try{await send(a);say('Сохранено')}catch(err){say(err.message)}finally{busy=false;if(trading){b.disabled=false;b.textContent=label}}};
 async function start(){if(!room&&mode==='host'){room=Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('');history.replaceState(null,'',url('host'))}if(!room)return landing();if(!/^[A-Z0-9]{6}$/.test(room))throw Error('Неверный код комнаты');
 if(firebaseConfig){
   const {connect}=await import('./cloud.js');
