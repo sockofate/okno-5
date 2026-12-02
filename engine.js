@@ -76,7 +76,7 @@ else if(a.k==='unreview'){
   target.reviews[r]=null;
 }
 else if(a.k==='unvote'){
-  ok(p===10&&canDo(s,m,[0])&&g.vote>=0,'Голос недоступен для изменения');
+  ok(p===10&&canDo(s,m,[1])&&g.vote>=0,'Голос недоступен для изменения');
   g.vote=-1;
 }
 else if(a.k==='review'){ok(canDo(s,m,[4])&&[4,9].includes(p),'Сейчас тест закрыт');let target=targetTeam(s,m.team);ok(a.target===undefined||a.target===target,'Назначение на Review изменилось');let t=s.groups[target];ok(!t.reviews[r],'Отзыв уже передан');ok(Number.isInteger(a.rating)&&a.rating>=1&&a.rating<=5&&str(a.note),'Заполните отзыв');t.reviews[r]={rating:a.rating,note:str(a.note),passed:!!a.passed,bypass:Math.min(3,Math.max(0,Number(a.bypass)||0))};if(g.reviewEdits)delete g.reviewEdits[r]}
@@ -86,15 +86,15 @@ else if(a.k==='daily'){
 }
 else if(a.k==='retro'){ok(p===5&&canDo(s,m,[1]),'Ретроспективу записывает Scrum-мастер');g.retro=str(a.note)}
 else if(a.k==='offer'){let t=s.groups[a.to];ok(p===6&&canDo(s,m,[3])&&t&&g!==t&&actTeams.includes(a.to)&&g.trades<2&&t.trades<2&&free(g,a.card),'Обмен недоступен');s.offers=s.offers.filter(o=>o.from!==m.team);s.offers.push({from:m.team,to:a.to,card:a.card})}
-else if(a.k==='accept'){let idx=s.offers.findIndex(o=>o.from===a.from&&o.to===m.team),o=s.offers[idx],other=o&&s.groups[o.from];ok(p===6&&canDo(s,m,[3])&&o&&actTeams.includes(o.from)&&g.trades<2&&other.trades<2&&free(other,o.card)&&free(g,a.card)&&!g.hand.includes(o.card)&&!other.hand.includes(a.card),'Обмен невозможен: проверьте лимит и дубликаты');other.hand[other.hand.indexOf(o.card)]=a.card;g.hand[g.hand.indexOf(a.card)]=o.card;g.trades++;other.trades++;
+else if(a.k==='accept'){let idx=s.offers.findIndex(o=>o.from===a.from&&o.to===m.team),o=s.offers[idx],other=o&&s.groups[o.from];ok(p===6&&canDo(s,m,[3])&&o&&actTeams.includes(o.from)&&g.trades<2&&other.trades<2&&free(other,o.card)&&free(g,a.card) ,'Обмен недоступен: проверьте свободные карты и лимит сделок');other.hand.splice(other.hand.indexOf(o.card),1,a.card);g.hand.splice(g.hand.indexOf(a.card),1,o.card);g.trades++;other.trades++;
 (g.tradeLog??=[]).push({partner:o.from,given:a.card,received:o.card});
 (other.tradeLog??=[]).push({partner:m.team,given:o.card,received:a.card});s.offers=s.offers.filter(x=>![m.team,o.from].includes(x.from))}
-else if(a.k==='vote'){ok(p===10&&canDo(s,m,[0])&&teams[a.to]&&actTeams.includes(a.to)&&a.to!==m.team&&g.vote===-1,'Голос недоступен');g.vote=a.to}
+else if(a.k==='vote'){ok(p===10&&canDo(s,m,[1])&&teams[a.to]&&actTeams.includes(a.to)&&a.to!==m.team&&g.vote===-1,'Голос недоступен');g.vote=a.to}
 else if(a.k==='idea'){ok(p>=7&&p<=8,'Время планирования прошло');m.idea=str(a.note)}
 else if(a.k==='reflection'){ok(p===12,'Рефлексия в финале');m.reflection=str(a.note)}
 else throw Error('Действие недоступно')}
-function free(g,c){return g.hand.includes(c)&&!(g.v[0]||[]).includes(c)}
-export function result(s,i){const g=s.groups[i],v=g.reviews[1],base=v?(v.passed?4:0)+(g.v[1]||[]).filter(c=>c>=3&&Math.floor((c-3)/3)===g.goal).length+(v.rating<=2?1:v.rating===3?2:3):0;let votes=s.groups.filter(x=>x.vote===i).length;return {base,votes,total:base+votes+g.trust}}
+export function free(g,c){return g.hand.filter(id=>id===c).length>(g.v[0]||[]).filter(id=>id===c).length}
+export function result(s,i){const g=s.groups[i],v=g.reviews[1],base=v?(v.passed?4:0)+[...new Set(g.v[1]||[])].filter(c=>c>=3&&Math.floor((c-3)/3)===g.goal).length+(v.rating<=2?1:v.rating===3?2:3):0;let votes=s.groups.filter(x=>x.vote===i).length;return {base,votes,total:base+votes+g.trust}}
 function statusFor(p,g,members){
   const count=members.length, r=Number(p>=7);
   if(!count)return {text:'Свободен',done:false};
@@ -119,6 +119,7 @@ const teamStatus=s.groups.map((g,i)=>statusFor(p,g,people.filter(x=>x.team===i))
 const best=Math.max(...actTeams.map(i=>result(s,i).total));
 const winners=p>=11?actTeams.filter(i=>result(s,i).total===best):[];
 const pub={teamStatus,winners,observerSeats:people.filter(x=>x.team===4).map(x=>x.seat),preview:!!s.preview,phase:p,slide:s.slide,started:s.started||0,pausedAt:s.pausedAt||0,spot:s.spot,form:p===12?s.form:'',active:actTeams,roster:people.filter(x=>x.team!==4).map(({team,role,seat})=>({team,role,seat})),ready:s.groups.map(g=>({v:g.v.map(Boolean),review:g.reviews.map(Boolean)})),shown:s.spot>=0?s.groups[s.spot].reviews[p>=9?1:0]?.note||'':'',final:p>=11?s.groups.map(expose):null};
+if(p===10)pub.voteSummary=s.groups.map((g,i)=>({district:districts[i],goal:goals[g.goal],aim:g.aim[1],features:g.v[1]?[...new Set(g.v[1])]:null}));
 if(!m)return pub;
 if(m.team===4)return {...pub,me:m,observer:true,observerTeams:s.groups.map((g,i)=>({
   ...g,...result(s,i),tradeLog:g.tradeLog||[],members:people.filter(x=>x.team===i).map(({name,role,idea,reflection})=>({name,role,idea,reflection}))
