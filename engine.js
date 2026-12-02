@@ -53,7 +53,7 @@ if(a.k==='join'){
   const others=Object.entries(s.members).filter(([key])=>key!==id).map(([,person])=>person);
   if(a.team===4){
     ok(a.code==='0005','Неверный код доступа');
-    ok(others.filter(person=>person.team===4).length<2,'Оба места в ВИП-ложе заняты');
+    ok(!others.some(person=>person.team===4),'Место в ВИП-ложе уже занято');
   }else{
     ok(Number.isInteger(a.role)&&roles[a.role],'Выберите роль');
     ok(!others.some(person=>person.team===a.team&&person.role===a.role),'Роль уже занята');
