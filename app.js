@@ -67,45 +67,188 @@ const names=ids=>(ids||[]).map(i=>cards[i][0]).join(', ')||'Только баз�
 function join(){return '<h2>Ваш стол</h2><p>Сядьте вместе с командой и выберите свободную роль.</p>'+field('name','Имя',s.me?.name||'')+sel('team','Команда',pick(teams,(t,i)=>opt(i,t+' · '+s.roster.filter(x=>x.team===i).length+'/5')))+sel('role','Роль','')+btn('join','Занять место','',true)}
 function updateRoles(){let t=num('team');$('#role').innerHTML=pick(roles,(x,i)=>s.roster.some(m=>m.team===t&&m.role===i)&&!(s.me?.team===t&&s.me?.role===i)?'':opt(i,x))}
 function build(){let g=s.group,p=s.phase,r=p>=7?1:0,editable=can([0,2])&&!g.v[r];
-return section('Версия '+(r+1),'<p>Обязательные задачи оплачены · вход через Госуслуги (2), согласие (1), региональный отчёт (1).</p>'+(r?'<p>Уже работает: '+names(g.v[0])+'</p>':'')+(editable?field('aim','Цель спринта',g.aim[r])+pick(g.hand.filter(c=>!(g.v[0]||[]).includes(c)),c=>'<label class="card"><input type="checkbox" name="task" value="'+c+'" '+(g.draft[r].includes(c)?'checked':'')+'><span>'+cards[c][0]+'</span><small>'+cards[c][1]+' оч.</small></label>')+'<p id="budget"></p>'+(r?field('why','Что откладываем и почему?',g.why,true):'')+'<div class="actions">'+btn('draft','Сохранить выбор')+([3,8].includes(p)?btn('fix','Зафиксировать версию','',true):'')+'</div>':'<p>'+esc(g.aim[r])+'</p><p>'+names(g.v[r]||g.draft[r])+'</p><small>'+ (g.v[r]?'Версия зафиксирована':'Выбор сохраняет сборщик или владелец продукта')+'</small>'))}
-function budget(){if($('#budget'))$('#budget').textContent='Выбрано '+[...document.querySelectorAll('[name=task]:checked')].reduce((n,c)=>n+cards[+c.value][1],0)+' из '+(s.phase>=7?4:6)+' очков'}
+return section('Версия '+(r+1),'<p>Обязательные задачи оплачены · вход через Госуслуги (2), согласие (1), региональный отчёт (1).</p>'+(r?'<p>Уже работает: '+names(g.v[0])+'</p>':'')+(editable?field('aim','Цель спринта',g.aim[r])+pick(g.hand.filter(c=>!(g.v[0]||[]).includes(c)),c=>'<label class="card"><input type="checkbox" name="task" value="'+c+'" '+(g.draft[r].includes(c)?'checked':'')+'><span>'+cards[c][0]+'</span><small>'+cards[c][1]+' оч.</small></label>')+'<p class="choice-summary" id="budget"></p>'+(r?field('why','Что откладываем и почему?',g.why,true):'')+'<div class="actions">'+btn('draft','Сохранить выбор')+([3,8].includes(p)?btn('fix','Зафиксировать версию','',true):'')+'</div>':'<p>'+esc(g.aim[r])+'</p><p>'+names(g.v[r]||g.draft[r])+'</p><small>'+ (g.v[r]?'✓ Версия зафиксирована':'Выбор сохраняет сборщик или владелец продукта')+'</small>'+(g.v[r]&&[3,8].includes(p)&&can([0,2])?'<div class="actions">'+btn('unfix','Изменить версию')+'</div>':'')))}
+function refreshSummaries() {
+  if ($('#budget')) {
+    const ids = [...document.querySelectorAll('[name=task]:checked')].map(el => +el.value);
+    const cost = ids.reduce((sum, id) => sum + cards[id][1], 0);
+    $('#budget').textContent = (val('aim').trim() || 'Цель пока не указана') + ' · ' + names(ids)
+      + ' · ' + cost + ' из ' + (s.phase >= 7 ? 4 : 6) + ' очков';
+  }
+  if ($('#vote-choice')) $('#vote-choice').textContent = 'Выбираете: Команда ' + teams[num('vote')];
+  if ($('#review-choice')) $('#review-choice').textContent = 'Оценка ' + val('rating') + ' из 5 · Обходов: '
+    + val('bypass') + ' · ' + (val('note').trim() || 'Отзыв пока не заполнен');
+  for (const status of document.querySelectorAll('[data-saved-field]')) {
+    const input = document.getElementById(status.dataset.savedField);
+    status.hidden = !input.defaultValue || input.value.trim() !== input.defaultValue;
+  }
+}
+function savedAnswer(id,label,value,action) {
+  return field(id,label,value,true) + '<p class="answer-status" data-saved-field="'+id+'">✓ Ответ сохранён</p>' + btn(id,action);
+}
+function voteView(partners) {
+  if (!partners.length) return '<p>Нет других команд для голосования.</p>';
+  if (s.group.vote >= 0) return '<p class="answer-status">✓ Голос отдан за команду '+teams[s.group.vote]+'</p>'+btn('unvote','Изменить голос');
+  return sel('vote','Кому отдаёте голос?',pick(partners,i=>opt(i,teams[i])))
+    + '<p class="choice-summary" id="vote-choice"></p>'+btn('vote','Зафиксировать голос','',true);
+}
+
 function exchange(){let g=s.group,partners=activeList().filter(i=>i!==s.me.team);return section('Биржа · '+g.trades+' / 2 сделок','<p>Карты первой версии остаются в сервисе. До подтверждения видна только команда партнёра.</p>'+(!partners.length?'<p>Нет других активных команд для обмена.</p>':can([3])?sel('give','Какую карту отдаём?',pick(g.hand.filter(c=>!g.v[0].includes(c)),c=>opt(c,cards[c][0])))+sel('partner','Кому предлагаем?',pick(partners,i=>opt(i,teams[i])))+btn('offer','Предложить обмен')+pick(s.incoming,i=>btn('accept','Принять обмен от '+teams[i],i)):'Переговорщик фиксирует сделку на своём телефоне.'))}
 function player(){
   if(!s.me)return s.phase<=1?join():'<h2>Составы уже закрыты</h2><p>Вернитесь в браузер, где вы выбрали роль.</p>';
   let m=s.me,g=s.group,p=s.phase,partners=activeList().filter(i=>i!==m.team),slide=theory[Math.min(s.slide,theory.length-1)];
   let note=p===0?'Место сохранено. Ждём остальных участников и старт теории.':p===1?'Сейчас на проекторе: слайд '+(Math.min(s.slide,theory.length-1)+1)+' / '+theory.length+' — '+slide.title+'.':instructions[p];
-  return '<div class="stage"><b>Стол '+teams[m.team]+' · '+esc(m.name)+'</b><span class="timer"></span></div><div class="meta">'+roles[m.role]+'</div><h2>'+stages[p]+'</h2><p>'+esc(note)+'</p>'+(p<=1?'<details><summary>Изменить место</summary>'+join()+'</details>':'')+(p>=5?'<div class="ticket"><b>'+goals[g.goal]+'</b><br>'+news[g.goal]+(p>=7?'<br>Форс-мажор · '+shocks[g.shock]+' (2 очка)':'')+'</div>':'')+([2,3,7,8].includes(p)?build():'')+([7,8].includes(p)?section('Мой вклад',field('idea','Какое решение предлагаете и почему?',m.idea,true)+btn('idea','Сохранить предложение')):'')+(s.test&&!s.test.done?testView():s.test?'<div class="ticket">Отзыв передан команде.</div>':'')+(p>=4&&g.reviews[0]?section('Отзыв о первой версии',esc(g.reviews[0].note)):'')+(p===5?(can([1])?field('retro','Что изменим в работе команды?',g.retro,true)+btn('retro','Сохранить ретроспективу'):esc(g.retro)):'')+(p===6?exchange():'')+(p===10&&can([0])?(!partners.length?'Нет других команд для голосования':g.vote<0?sel('vote','Кому отдаёте голос?',pick(partners,i=>opt(i,teams[i])))+btn('vote','Отдать голос'):'Голос принят'):'')+(p>=11?standings():'')+(p===12?section('Личная карточка',field('reflection','Что вы сделали в своей роли? Что изменили бы?',m.reflection,true)+btn('reflection','Сохранить ответ')):'')+(p>=2?'<details><summary>Наша рука и каталог</summary><p>'+names(g.hand)+'</p>'+pick(cards,(c,i)=>'<div class="card">'+c[0]+'<small>'+c[1]+' оч. · '+(i<3?'универсальная':goals[Math.floor((i-3)/3)])+'</small></div>')+'</details>':'')
+  return '<div class="stage"><b>Стол '+teams[m.team]+' · '+esc(m.name)+'</b><span class="timer"></span></div><div class="meta">'+roles[m.role]+'</div><h2>'+stages[p]+'</h2><p>'+esc(note)+'</p>'+(p<=1?'<details><summary>Изменить место</summary>'+join()+'</details>':'')+(p>=5?'<div class="ticket"><b>'+goals[g.goal]+'</b><br>'+news[g.goal]+(p>=7?'<br>Форс-мажор · '+shocks[g.shock]+' (2 очка)':'')+'</div>':'')+([2,3,7,8].includes(p)?build():'')+([7,8].includes(p)?section('Мой вклад',savedAnswer('idea','Какое решение предлагаете и почему?',m.idea,'Сохранить предложение')):'')+(s.test?testView():'')+(p>=4&&g.reviews[0]?section('Отзыв о первой версии',esc(g.reviews[0].note)):'')+(p===5?(can([1])?savedAnswer('retro','Что изменим в работе команды?',g.retro,'Сохранить ретроспективу'):esc(g.retro)):'')+(p===6?exchange():'')+(p===10&&can([0])?voteView(partners):'')+(p>=11?standings():'')+(p===12?section('Личная карточка',savedAnswer('reflection','Что вы сделали в своей роли? Что изменили бы?',m.reflection,'Сохранить ответ')):'')+(p>=2?'<details><summary>Наша рука и каталог</summary><p>'+names(g.hand)+'</p>'+pick(cards,(c,i)=>'<div class="card">'+c[0]+'<small>'+c[1]+' оч. · '+(i<3?'универсальная':goals[Math.floor((i-3)/3)])+'</small></div>')+'</details>':'')
 }
 
-function testView(){let t=s.test,has=i=>t.cards.includes(i),q=proto;
-const taskButton=(k,label)=>btn('sim',label,k);
-let controls='<p>Учебная запись · субсидия ЖКУ</p>'+taskButton('list',has(0)?'Окна по выбранной услуге':'Расписание отделений')+(has(1)?taskButton('near','Найти ближайшее свободное окно'):'')+(has(3)?taskButton('docs','Какие документы взять?'):'')+(has(4)?taskButton('pre','Проверить комплект документов'):'')+(has(5)?taskButton('help','Справочник услуг'):'');
-if(q.list)controls+='<p>Центральное · завтра 16:30</p>'+taskButton('east','Посмотреть Восточное отделение');if(q.east||q.near)controls+='<p>Восточное · завтра 18:30 · свободно</p>'+taskButton('book','Записаться на 18:30');
-if(q.docs||q.pre||q.help)controls+='<p>Учебный перечень: паспорт и справка о доходах. Для этого сценария одного паспорта недостаточно.</p>';
-for(const [i,k,label] of [[2,'rate','Оценить обслуживание'],[6,'remind','Включить напоминание'],[7,'move','Перенести на 19:00'],[8,'wait','Встать в лист ожидания'],[9,'large','Увеличить шрифт'],[10,'phone','Позвонить оператору и записаться'],[11,'family','Записать родственника'],[12,'double','Добавить вторую услугу'],[13,'arrive','Получить талон и отметить прибытие'],[14,'faq','Ответы на вопросы']])if(has(i))controls+=taskButton(k,label);
-let messages={book:'Запись подтверждена · Восточное, 18:30',rate:'Оценка принята',remind:'Напоминание включено',move:'Запись перенесена на 19:00',wait:'Вы в листе ожидания',phone:'Оператор оформил запись по телефону',family:'Запись за родственника подтверждена',double:'Вторая услуга добавлена к визиту',arrive:'Талон А-024 · прибытие отмечено',faq:'Получите талон и дождитесь номера окна на табло'};
-let passed=t.scenario===0?!!q.book:t.scenario===1?!!(q.book&&(q.docs||q.pre||q.help)):t.scenario===2?!!q.move:t.scenario===3?!!(q.phone||q.family):!!(q.double&&q.book&&q.arrive);
-return section('Проверка команды '+teams[t.team],'<blockquote>'+scenarios[t.scenario]+'</blockquote><div class="ticket '+(q.large?'large':'')+'">'+controls+Object.keys(messages).filter(k=>q[k]).map(k=>'<p>'+messages[k]+'</p>').join('')+'</div><p id="passed" data-ok="'+passed+'">Сценарий '+(passed?'пройден':'ещё не пройден')+'</p>'+field('note','Что получилось и где вы застряли?',q.note||'',true)+sel('rating','Оценка удобства',pick([1,2,3,4,5],n=>opt(n,n)))+sel('bypass','Сколько трудностей пришлось обойти?',pick([0,1,2,3],n=>opt(n,n)))+btn('review','Передать отзыв','',true))}
+const appTabs = {home:'Главная', booking:'Запись', ticket:'Талон', helpTab:'Помощь'};
+const paths = {
+  home:'M3 10l9-7 9 7v10h-6v-7H9v7H3z', booking:'M3 6h18v15H3z M7 3v6m10-6v6M3 11h18',
+  ticket:'M3 6h18v4a2 2 0 000 4v4H3v-4a2 2 0 000-4z M15 8v2m0 2v2m0 2v1',
+  helpTab:'M4 4h16v13H9l-5 4z M9 9a3 3 0 015 1c-1 1-2 1-2 3m0 1v1',
+  docs:'M5 3h10l4 4v14H5z M8 11h8m-8 4h6', phone:'M7 3l3 5-3 2c2 4 3 5 7 7l2-3 5 3c-1 7-7 5-12 1S0 6 7 3z',
+  family:'M8 12a4 4 0 100-8 4 4 0 000 8z M2 21v-2a6 6 0 0112 0v2m4-11v8m-4-4h8',
+  bell:'M5 17h14l-2-3V9a5 5 0 00-10 0v5z M10 20q2 3 4 0',
+  help:'M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3z M12 6v15',
+  signal:'M3 19v-3m5 3v-7m5 7V8m5 11V4', battery:'M2 7h17v10H2z M22 10v4 M5 10h10v4H5z'
+};
+function icon(name) {
+  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>';
+}
+function simButton(action,html,cls='',attrs='') {
+  return '<button type="button" class="'+cls+'" data-k="sim" data-n="'+action+'" '+attrs+'>'+html+'</button>';
+}
+function scenarioPassed(id,q) {
+  return !![q.book, q.book&&(q.docs||q.pre||q.help), q.move, q.phone||q.family, q.double&&q.book&&q.arrive][id];
+}
+function usePrototype(action) {
+  const q=proto, has=id=>s.test.cards.includes(id);
+  if (Object.hasOwn(appTabs,action)) { q.tab=action; return; }
+  switch(action) {
+    case 'near': q.branch='Восточное'; q.slot='18:30'; q.tab='booking'; break;
+    case 'east': case 'central':
+      q.branch=action==='east'?'Восточное':'Центральное'; q.slot=''; break;
+    case 'slot': q.branch ||= 'Центральное'; q.slot=q.branch==='Восточное'?'18:30':'16:30'; break;
+    case 'book': case 'phone':
+      if(action==='phone'){q.phone=true;q.branch='Восточное';q.slot='18:30';}
+      q.visit={branch:q.branch, time:q.slot};
+      q.book=q.branch==='Восточное'; q.tab='ticket';break;
+    case 'move': q.move=true;q.visit.time='19:00';break;
+    case 'documents':
+      q.panel=q.tab==='helpTab'&&q.panel==='documents'?'':'documents';q.tab='helpTab';
+      if(q.panel){if(has(3))q.docs=true;if(has(4))q.pre=true;}break;
+    case 'help': case 'faq':
+      q.panel=q.tab==='helpTab'&&q.panel===action?'':action;q.tab='helpTab';if(q.panel)q[action]=true;break;
+    case 'family': q.family=true;q.tab='booking';break;
+    case 'bell': q.remind=true;q.tab=q.visit?'ticket':'booking';break;
+    case 'large': case 'passport': case 'income': case 'double': q[action]=!q[action];break;
+    case 'arrive': case 'wait': case 'remind': q[action]=true;break;
+    default: if(/^rate[1-5]$/.test(action))q.rate=Number(action.slice(-1));
+  }
+}
+function visitHome(q,has) {
+  const near=has(1);
+  const banner=simButton(near?'near':'booking','<span><small>Запись в МФЦ</small><b>'+(near?'Ближайшее окно':'Онлайн-запись на приём')+'</b>'+(near?'<span>Восточное, завтра 18:30</span>':'')+'</span><i>›</i>','ios-banner');
+  const tiles=[[has(3)||has(4),'documents','docs','Документы'],[has(5),'help','help','Справочник'],[has(10),'phone','phone','Позвонить оператору'],[has(11),'family','family','Записать близкого'],[has(14),'faq','helpTab','Частые вопросы']];
+  const shortcuts=tiles.filter(([show])=>show).map(([,action,glyph,title])=>simButton(action,'<i>'+icon(glyph)+'</i>'+title,'ios-tile')).join('');
+  const steps=[[q.branch,'Выбрано отделение'],[q.visit,'Запись подтверждена']];
+  if(has(3)||has(4))steps.push([q.passport&&q.income,'Документы проверены']);
+  return banner+(shortcuts?'<div class="ios-tiles">'+shortcuts+'</div>':'')+'<h4>Статус визита</h4><ul class="ios-list">'+steps.map(([ok,title])=>'<li><i class="ios-check">'+(ok?'✓':'')+'</i>'+title+'</li>').join('')+'</ul>';
+}
+function bookingView(q,has) {
+  const branch=q.branch||(has(0)?'':'Центральное');
+  const chip=(action,title,on)=>simButton(action,title,'ios-chip','aria-pressed="'+!!on+'"');
+  return '<h4>'+(has(0)?'Отделения по услуге':'Общее расписание')+'</h4><div class="ios-panel"><b>Отделение</b><div class="ios-chips">'
+    +chip('central','Центральное',branch==='Центральное')+chip('east','Восточное',branch==='Восточное')+'</div>'
+    +(branch?'<b>Свободное время · завтра</b><div class="ios-chips">'+chip('slot',branch==='Восточное'?'18:30':'16:30',q.slot)+'</div>':'')
+    +(has(12)?chip('double','Добавить вторую услугу к визиту',q.double):'')
+    +(has(11)?chip('family',q.family?'Запись для родственника':'Записать родственника',q.family):'')
+    +simButton('book','Подтвердить запись','ios-primary',q.slot?'':'disabled')+'</div>';
+}
+function ticketView(q,has) {
+  if(!q.visit)return '<div class="ios-panel"><h4>У вас пока нет талона</h4>'+simButton('booking','Перейти к записи','ios-primary')+'</div>';
+  const rows=[[7,'move','Перенести на 19:00','Перенесено на 19:00'],[6,'remind','Включить напоминание','Напоминание включено'],[8,'wait','Встать в лист ожидания','Вы в листе ожидания'],[13,'arrive','Я на месте · отметить прибытие','Прибытие отмечено']];
+  const actions=rows.filter(([id])=>has(id)).map(([,act,title,done])=>simButton(act,q[act]?'✓ '+done:title,'ios-row')).join('');
+  const stars=has(2)?'<div class="ios-panel"><b>Оценить обслуживание</b><div class="ios-stars">'+[1,2,3,4,5].map(n=>simButton('rate'+n,n<=q.rate?'★':'☆','','aria-label="Оценка '+n+' из 5" aria-pressed="'+(n===q.rate)+'"')).join('')+'</div></div>':'';
+  return '<div class="ios-pass"><small>Электронный талон</small><strong>А-024</strong><b>'+esc(q.visit.branch)+' · '+esc(q.visit.time)+'</b><span>Субсидия ЖКУ</span></div>'+actions+stars;
+}
+function helpView(q,has) {
+  const panel=(action,title,body,key=action)=>simButton(action,title+' <span>⌄</span>','ios-row','aria-expanded="'+(q.panel===key)+'"')+(q.panel===key?'<div class="ios-panel">'+body+'</div>':'');
+  const documentCheck=(key,title)=>simButton(key,(q[key]?'✓ ':'○ ')+title,'ios-row','aria-pressed="'+!!q[key]+'"');
+  const sections=[
+    (has(3)||has(4))&&panel('documents','Документы к приёму','<p>Одного паспорта недостаточно. Возьмите также справку о доходах.</p>'+documentCheck('passport','Паспорт')+documentCheck('income','Справка о доходах')),
+    has(5)&&panel('help','Справочник услуг','Для субсидии ЖКУ понадобятся паспорт и справка о доходах.'),
+    has(14)&&panel('faq','Частые вопросы','Как пройти на приём? Получите талон и дождитесь номера окна на табло.'),
+    has(10)&&simButton('phone','Позвонить оператору и записаться','ios-row')
+  ].filter(Boolean);
+  return '<h4>Помощь</h4>'+(sections.join('')||'<p class="ios-panel">Команда не добавила раздел помощи и подсказки по документам</p>');
+}
+function phoneView(q,has) {
+  const tab=q.tab||'home';
+  const screens={home:visitHome,booking:bookingView,ticket:ticketView,helpTab:helpView};
+  const nav=Object.entries(appTabs).map(([key,title])=>simButton(key,icon(key)+'<span>'+title+'</span>','ios-tab','aria-current="'+(tab===key?'page':'false')+'"')).join('');
+  return '<div class="ios-phone'+(q.large?' ios-large':'')+'"><div class="ios-status"><b>9:41</b><span>'+icon('signal')+icon('battery')+'</span></div>'
+    +'<div class="ios-head"><div><small>МФЦ Онлайн</small><h3>Субсидия ЖКУ</h3></div><div class="ios-tools">'
+    +(has(9)?simButton('large','Аа','ios-tool','aria-label="Крупный шрифт" aria-pressed="'+!!q.large+'"'):'')
+    +(has(6)?simButton('bell',icon('bell'),'ios-tool ios-bell','aria-label="Включить напоминание о записи"'):'')+'</div></div>'
+    +'<div class="ios-content">'+screens[tab](q,has)+'</div><nav class="ios-nav" aria-label="Разделы МФЦ Онлайн">'+nav+'</nav></div>';
+}
+function testView(){
+  const t=s.test, title='Проверка команды '+teams[t.team];
+  if(t.done){
+    const review=t.review;
+    return section(title,'<p class="answer-status">✓ Отзыв зафиксирован</p><p>Оценка '+review.rating+' из 5 · Сценарий '+(review.passed?'пройден':'не пройден')+' · Обходов: '+review.bypass+'</p><p>'+esc(review.note)+'</p>'+btn('unreview','Изменить отзыв'));
+  }
+  const draft=t.draft || {};
+  const passed=scenarioPassed(t.scenario,proto);
+  const options=(values,value)=>pick(values,n=>'<option value="'+n+'"'+(n===value?' selected':'')+'>'+n+'</option>');
+  return section(title,'<div class="review-task" id="passed" data-ok="'+passed+'" role="status">'+(passed?'✓ Сценарий пройден — оцените сервис и отправьте отзыв ниже':'<b>Задание посетителя</b>'+esc(scenarios[t.scenario]))+'</div>'
+    +phoneView(proto,id=>t.cards.includes(id))+field('note','Что получилось и где вы застряли?',draft.note,true)
+    +sel('rating','Оценка удобства',options([1,2,3,4,5],draft.rating))+sel('bypass','Сколько трудностей пришлось обойти?',options([0,1,2,3],draft.bypass))
+    +'<p class="choice-summary" id="review-choice"></p>'+btn('review','Зафиксировать отзыв','',true));
+}
+function prototypeKey(test) {
+  return ['okno5-review',room,test.team,test.scenario,test.cards.join('-')].join(':');
+}
+function restoreTest(test) {
+  const prior=test?.review||test?.draft;
+  if(!prior)return {};
+  try {
+    const snapshot=JSON.parse(sessionStorage.getItem(prototypeKey(test)));
+    if(snapshot && scenarioPassed(test.scenario,snapshot)===prior.passed)return snapshot;
+  } catch { /* Storage may be unavailable in a private browser. */ }
+  if(!prior?.passed)return {};
+  // Older clients and bots submit the scenario result without a local visit history.
+  const docFlag=test.cards.includes(4)?'pre':test.cards.includes(5)?'help':'docs';
+  const flags=[{book:true},{book:true,[docFlag]:true},{move:true},
+    {[test.cards.includes(11)?'family':'phone']:true},{double:true,book:true,arrive:true}][test.scenario];
+  if(flags.family)return flags;
+  return {...flags,branch:'Восточное',slot:'18:30',visit:{branch:'Восточное',time:flags.move?'19:00':'18:30'}};
+}
 
 function host(){
   let a=s.admin,p=s.phase,act=activeList(),idx=Math.min(s.slide,theory.length-1),slide=theory[idx];
   const grades=Object.entries(a.members).map(([id,m])=>'<details><summary>'+esc(m.name)+' · '+teams[m.team]+' · '+roles[m.role]+'</summary><p>Предложение: '+esc(m.idea)+'</p><p>Рефлексия: '+esc(m.reflection)+'</p>'+pick(['Работа в роли','Смена приоритетов','Учёт ограничений','Обсуждение'],(x,i)=>sel('g'+id+i,x,pick(Array.from({length:[4,4,3,3][i]},(_,k)=>k),n=>'<option '+(a.grades[id]?.[i]===n?'selected':'')+'>'+n+'</option>')))+btn('grade','Записать оценку',id)+'</details>').join('');
   const slideBox=section('Слайд '+(idx+1)+' / '+theory.length+' · '+slide.tag,'<p><b>'+esc(slide.title)+'</b></p><p class="muted">'+esc(slide.note)+'</p><div class="actions">'+btn('slide','← Назад',Math.max(0,idx-1))+btn('slide','Дальше →',Math.min(theory.length-1,idx+1))+'<span class="slide-pills">'+pick(theory,(_,i)=>'<button data-k="slide" data-n="'+i+'" class="slide-pill'+(i===idx?' is-active':'')+'">'+(i+1)+'</button>')+'</span></div>');
-  return '<div class="stage"><span class="meta">Пульт · комната '+room+'</span><span class="timer"></span></div><h2>'+stages[p]+'</h2><div class="actions">'+link(url('project'),'Открыть проектор ↗')+btn('pause',s.pausedAt?'Продолжить таймер':'Пауза')+btn('reset','Сбросить таймер')+(p<12?btn('preview',s.preview?'Вернуть текущий слайд':'Показать инструкцию следующего этапа'):'')+(p<12?btn('phase','Начать этап «'+stages[p+1]+'»',p+1,true):'')+'</div>'+(p===1?slideBox:'')+'<div class="grid">'+section('Вход с телефона',invitation()+link(url('player',true),'Открыть вход ↗'))+section('Команды · '+s.roster.length+' / 20',pick(a.groups,(g,i)=>'<details><summary>Стол '+teams[i]+' · '+s.roster.filter(x=>x.team===i).length+'/5</summary><p>'+Object.values(a.members).filter(m=>m.team===i).map(m=>esc(m.name)+' · '+roles[m.role]).join('<br>')+'</p><p>Рука: '+names(g.hand)+'</p><p>'+goals[g.goal]+' · '+shocks[g.shock]+'</p><p>Версии: '+g.v.map(v=>v?names(v):'ожидается').join(' / ')+'</p><p>'+g.reviews.filter(Boolean).map(v=>esc(v.note)).join('<br>')+'</p>'+btn('spot','Показать отзыв / результат',i)+'</details>'))+'</div>'+(p===6&&act.length>1?section('Жетон проверки',sel('from','Кто проверяет?',pick(act,i=>opt(i,teams[i])))+sel('to','Кого проверяют?',pick(act,i=>opt(i,teams[i])))+field('claim','Конкретное утверждение')+btn('check','Ложь подтверждена',1)+btn('check','Утверждение не опровергнуто',0)):'')+section('Личные оценки · до 10 баллов',grades+btn('csv','Скачать ведомость CSV'))
+  return '<div class="stage"><span class="meta">Пульт · комната '+room+'</span><span class="timer"></span></div><h2>'+stages[p]+'</h2><div class="actions">'+link(url('project'),'Открыть проектор ↗')+btn('pause',s.pausedAt?'Продолжить таймер':'Пауза')+btn('reset','Сбросить таймер')+(p>0?btn('phase','← Предыдущий этап',p-1):'')+(p<12?btn('preview',s.preview?'Вернуть текущий слайд':'Показать инструкцию следующего этапа'):'')+(p<12?btn('phase','Начать этап «'+stages[p+1]+'»',p+1,true):'')+'</div>'+(p===1?slideBox:'')+'<div class="grid">'+section('Вход с телефона',invitation()+link(url('player',true),'Открыть вход ↗'))+section('Команды · '+s.roster.length+' / 20',pick(a.groups,(g,i)=>'<details><summary>Стол '+teams[i]+' · '+s.roster.filter(x=>x.team===i).length+'/5</summary><p>'+Object.values(a.members).filter(m=>m.team===i).map(m=>esc(m.name)+' · '+roles[m.role]).join('<br>')+'</p><p>Рука: '+names(g.hand)+'</p><p>'+goals[g.goal]+' · '+shocks[g.shock]+'</p><p>Версии: '+g.v.map(v=>v?names(v):'ожидается').join(' / ')+'</p><p>'+g.reviews.filter(Boolean).map(v=>esc(v.note)).join('<br>')+'</p>'+btn('spot','Показать отзыв / результат',i)+'</details>'))+'</div>'+(p===6&&act.length>1?section('Жетон проверки',sel('from','Кто проверяет?',pick(act,i=>opt(i,teams[i])))+sel('to','Кого проверяют?',pick(act,i=>opt(i,teams[i])))+field('claim','Конкретное утверждение')+btn('check','Ложь подтверждена',1)+btn('check','Утверждение не опровергнуто',0)):'')+section('Личные оценки · до 10 баллов',grades+btn('csv','Скачать ведомость CSV'))
 }
 
 function render(next,force=false){let serialized=JSON.stringify(next);if(!force&&serialized===prev)return;prev=serialized;let same=phaseKey===next.phase+'-'+!!next.me, saved={},opened=[],checked=same?[...document.querySelectorAll('[name=task][data-edited]')].map(el=>[el.value,el.checked]):[];if(same){document.querySelectorAll('input,textarea,select').forEach(x=>{if(x.id&&x.dataset.edited)saved[x.id]=x.value});document.querySelectorAll('details[open] summary').forEach(x=>opened.push(x.textContent))}
-let active=document.activeElement?.id;phaseKey=next.phase+'-'+!!next.me;if(s?.phase!==next.phase)proto={};s=next;app.className=mode==='project'?'project':'';if($('#badge'))$('#badge').textContent='Комната '+room;app.innerHTML=mode==='host'?host():mode==='project'?project():player();if($('#role')){if(s.me)$('#team').value=s.me.team;updateRoles();if(s.me)$('#role').value=s.me.role}
+let active=document.activeElement?.id;phaseKey=next.phase+'-'+!!next.me;if(s?.phase!==next.phase||s?.test?.team!==next.test?.team||(s?.test?.done&&!next.test?.done))proto=restoreTest(next.test);s=next;app.className=mode==='project'?'project':'';if($('#badge'))$('#badge').textContent='Комната '+room;app.innerHTML=mode==='host'?host():mode==='project'?project():player();if($('#role')){if(s.me)$('#team').value=s.me.team;updateRoles();if(s.me)$('#role').value=s.me.role}
 for(let [id,v] of Object.entries(saved)){let el=document.getElementById(id);if(el){el.value=v;el.dataset.edited='1';if(id==='team')updateRoles()}}
-for(const [value,on] of checked){let el=document.querySelector('[name=task][value='+String.fromCharCode(34)+value+String.fromCharCode(34)+']');if(el){el.checked=on;el.dataset.edited='1'}}document.querySelectorAll('details summary').forEach(x=>{if(opened.includes(x.textContent))x.parentNode.open=true});if(active)document.getElementById(active)?.focus({preventScroll:true});budget();qr();clock()}
+for(const [value,on] of checked){let el=document.querySelector('[name=task][value='+String.fromCharCode(34)+value+String.fromCharCode(34)+']');if(el){el.checked=on;el.dataset.edited='1'}}document.querySelectorAll('details summary').forEach(x=>{if(opened.includes(x.textContent))x.parentNode.open=true});if(active)document.getElementById(active)?.focus({preventScroll:true});refreshSummaries();qr();clock()}
 function clock(){let el=$('.timer');if(!el||!s)return;let now=s.pausedAt||Date.now(),sec=Math.max(0,Math.floor((now-(s.started||now))/1000));el.textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}setInterval(clock,1000);
-app.oninput=e=>{e.target.dataset.edited='1';if(e.target.id==='team')updateRoles();budget()};
-app.onclick=async e=>{let b=e.target.closest('button[data-k]');if(!b||busy)return;let k=b.dataset.k,n=b.dataset.n,a={k,n:+n};
-if(k==='sim'){proto[n]=true;proto.note=val('note');render(s,true);return}
+app.oninput=e=>{e.target.dataset.edited='1';if(e.target.id==='team')updateRoles();refreshSummaries()};
+app.onclick=async e=>{let b=e.target.closest('button[data-k]');if(!b||busy)return;let k=b.dataset.k,n=b.dataset.n,a={k,n:+n,phase:s?.phase};
+if(k==='phase'&&+n<s.phase&&!confirm('Вернуться на предыдущий этап?'))return;
+if(k==='sim'){usePrototype(n);render(s,true);return}
 if(k==='csv'){const quote=x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"';let rows=[['Имя','Стол','Роль','Работа в роли','Приоритеты','Ограничения','Обсуждение','Итого','Предложение','Рефлексия'],...Object.entries(s.admin.members).map(([id,m])=>{let a=s.admin.grades[id];return [m.name,teams[m.team],roles[m.role],...(a||['','','','']),a?a.reduce((t,n)=>t+n,0):'',m.idea,m.reflection]})];let u=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(quote).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));let l=document.createElement('a');l.href=u;l.download='Окно-5-оценки.csv';l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);return}
 if(k==='join'&&!val('role')){say('За этим столом все роли заняты');return}if(k==='join')Object.assign(a,{name:val('name'),role:num('role'),team:num('team')});
 if(k==='draft'||k==='fix')Object.assign(a,{ids:[...document.querySelectorAll('[name=task]:checked')].map(x=>+x.value),aim:val('aim'),why:val('why')});
-if(k==='review')Object.assign(a,{passed:$('#passed').dataset.ok==='true',note:val('note'),rating:num('rating'),bypass:num('bypass')});
+if(k==='review'){
+  Object.assign(a,{passed:scenarioPassed(s.test.scenario,proto),note:val('note'),rating:num('rating'),bypass:num('bypass')});
+  try { sessionStorage.setItem(prototypeKey(s.test),JSON.stringify(proto)); } catch { /* The review can still be submitted. */ }
+}
 if(['retro','reflection','idea'].includes(k))a.note=val(k);
 if(k==='offer'||k==='accept')Object.assign(a,{card:num('give'),from:+n,to:num('partner')});
 if(k==='vote')a.to=num('vote');if(k==='check')Object.assign(a,{from:num('from'),to:num('to'),claim:val('claim'),truth:+n===1});
