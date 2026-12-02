@@ -73,7 +73,7 @@ function standings(){let act=activeList(),sorted=s.final.map((x,i)=>({...x,i})).
 const names=ids=>(ids||[]).map(i=>cards[i][0]).join(', ')||'Только базовые возможности';
 function join(){
   return '<h2>Ваш стол</h2><p>Выберите свободную роль или войдите в ВИП-ложу для наблюдения.</p>'
-    +field('name','Имя',s.me?.name||'')+sel('team','Команда',pick(teams,(_,i)=>opt(i,tableName(i)+' · '+s.roster.filter(x=>x.team===i).length+'/5'))+opt(4,'ВИП-ложа'))
+    +field('name','Имя',s.me?.name||'')+sel('team','Команда',pick(teams,(_,i)=>opt(i,tableName(i)+' · '+s.roster.filter(x=>x.team===i).length+'/5'))+opt(4,'ВИП-ложа · '+(s.observerSeats?.length?'1/1':'0/1')))
     +'<div id="role-fields">'+sel('role','Роль','')+'<p id="role-note" class="muted"></p></div>'
     +'<div id="vip-fields" hidden><label for="vip-code">Код доступа</label><input id="vip-code" type="password" inputmode="numeric" maxlength="4"></div>'
     +btn('join','Занять место','',true);
@@ -378,7 +378,7 @@ function host(){
     +link(url('project'),'Открыть проектор ↗')+btn('pause',s.pausedAt?'Продолжить таймер':'Пауза')+btn('reset','Сбросить таймер')
     +(p>0?btn('phase','← Предыдущий этап',p-1):'')+(p<12?btn('preview',s.preview?'Вернуть текущий слайд':'Показать инструкцию следующего этапа')+btn('phase','Начать этап «'+stages[p+1]+'»',p+1,true):'')+'</div>'
     +(p===0?slideBox:'')+'<div class="grid">'+(p>0?section('Вход с телефона',invitation()+link(url('player',true),'Открыть вход ↗')):'')
-    +section('Команды · '+s.roster.length+' / 20',tables)+'</div>'+section('ВИП-ложа','<div class="vip-folder">Наблюдатели · '+vip.length+' / 2</div>'+pick(vip,memberRow))
+    +section('Команды · '+s.roster.length+' / 20',tables)+'</div>'+section('ВИП-ложа','<div class="vip-folder">Айсылу Гарифулловна · '+(vip.length?1:0)+' / 1</div>'+pick(vip,memberRow))
     +(p===6&&act.length>1?checkPanel(a,act):'')+section('Личные оценки · до 10 баллов',grades+btn('csv','Скачать ведомость CSV'));
 }
 
