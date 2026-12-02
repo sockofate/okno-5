@@ -896,3 +896,8 @@ blockquote {
   .readiness { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .table-status { padding: 9px; font-size: 14px; }
 }
+  .card:has(> small) { display: grid; grid-template-columns: minmax(0,1fr); gap: 5px 10px; }
+  .card > small { justify-self: start; max-width: 100%; white-space: normal; }
+  label.card:has(> input) { grid-template-columns: auto minmax(0,1fr); align-items: start; }
+  label.card > small { grid-column: 2; }
+  label.card > input { margin-top: 2px; }
