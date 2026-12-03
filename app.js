@@ -96,8 +96,11 @@ function refreshSummaries() {
   if ($('#budget')) {
     const ids = [...document.querySelectorAll('[name=task]:checked')].map(el => +el.value);
     const cost = ids.reduce((sum, id) => sum + cards[id][1], 0);
+    const limit=s.phase>=7?4:6;
+    const excess=Math.max(0,cost-limit);
+    for(const action of document.querySelectorAll('[data-k=draft],[data-k=fix]'))action.disabled=excess>0;
     $('#budget').textContent = (val('aim').trim() || 'Цель пока не указана') + ' · ' + names(ids)
-      + ' · ' + cost + ' из ' + (s.phase >= 7 ? 4 : 6) + ' очков';
+      + ' · ' + cost + ' из ' + limit + ' очков'+(excess?' · Снимите карты на '+excess+' очк.':'');
   }
   if ($('#vote-choice')) $('#vote-choice').textContent = 'Выбираете: Команда ' + teams[num('vote')];
   if ($('#review-choice')) $('#review-choice').textContent = 'Оценка ' + val('rating') + ' из 5 · Обходов: '
@@ -117,6 +120,14 @@ function voteView(partners) {
     + '<p class="choice-summary" id="vote-choice"></p>'+btn('vote','Зафиксировать голос','',true);
 }
 
+function activeOffers(offers){
+  const rows=pick(offers||[],o=>'<li>'+tableName(o.from)+' → '+tableName(o.to)+' · «'+cards[o.card][0]+'»</li>');
+  return '<h4>Активные заявки (ожидают ответа)</h4>'+(rows?'<ul>'+rows+'</ul>':'<p class="muted">Заявок пока нет.</p>');
+}
+function hostExchange(a){
+  const history=pick(a.groups,(g,i)=>g.tradeLog?.length?'<h5>'+tableName(i)+'</h5>'+tradeHistory(g.tradeLog):'');
+  return section('Биржа',activeOffers(a.offers)+'<h4>История обменов</h4>'+(history||tradeHistory([])));
+}
 function tradeHistory(log){
   if(!log?.length)return '<p class="muted">Завершённые сделки пока не записаны.</p>';
   return '<ol>'+pick(log,(entry,i)=>'<li>Обмен '+(i+1)+' со столом '+teams[entry.partner]+': отдали «'+cards[entry.given][0]+'» → получили «'+cards[entry.received][0]+'»</li>')+'</ol>';
@@ -182,6 +193,7 @@ function regionView(g,p){
 }
 function observerView(){
   return '<div class="stage"><h2 class="vip-folder">ВИП-ложа</h2><span class="timer"></span></div><p>'+stages[s.phase]+'</p>'+readiness()
+    +(s.phase===6?section('Биржа',activeOffers(s.activeOffers)):'')
     +pick(s.observerTeams,(g,i)=>section(tableName(i),'<h4>Участники</h4>'+pick(g.members,m=>'<p><b>'+esc(m.name)+'</b> · '+roles[m.role]+'<br>Идея: '+esc(m.idea||'—')+'<br>Рефлексия: '+esc(m.reflection||'—')+'</p>')
     +'<p>Цель: '+goals[g.goal]+' · Форс-мажор: '+shocks[g.shock]+'</p><p>Карты: '+names(g.hand)+'</p>'
     +pick(g.v,(v,r)=>'<p>Версия '+(r+1)+': '+(v?names(v):'ожидается')+'<br>Отзыв: '+(g.reviews[r]?esc(g.reviews[r].note)+' · '+g.reviews[r].rating+'/5 · '+(g.reviews[r].passed?'пройден':'не пройден'):'ожидается')+'</p>')
@@ -222,7 +234,7 @@ function simButton(action,html,cls='',attrs='') {
   return '<button type="button" class="'+cls+'" data-k="sim" data-n="'+action+'" '+attrs+'>'+html+'</button>';
 }
 function scenarioPassed(id,q) {
-  return !![q.book, q.book&&(q.docs||q.pre||q.help), q.move, q.phone||q.family, q.double&&q.book&&q.arrive][id];
+  return !![q.book, q.book&&(q.docs||q.pre||q.help), q.move, q.phone||q.family, q.visit?.double&&q.arrive][id];
 }
 function usePrototype(action) {
   const q=proto, has=id=>s.test.cards.includes(id);
@@ -237,7 +249,8 @@ function usePrototype(action) {
     case 'slot': q.branch ||= 'Центральное'; q.slot=q.branch==='Восточное'?'18:30':'16:30'; break;
     case 'book': case 'phone':
       if(action==='phone'){q.phone=true;q.branch='Восточное';q.slot='18:30';}
-      q.visit={branch:q.branch, time:q.slot};
+      q.visit={branch:q.branch,time:q.slot,double:!!q.double};
+      q.arrive=false;q.move=false;q.family=!!q.forFamily;
       q.book=q.branch==='Восточное'; q.tab='ticket';q.visitedTicket=true;break;
     case 'move': q.move=true;q.visit.time='19:00';break;
     case 'documents':
@@ -245,7 +258,7 @@ function usePrototype(action) {
       if(q.panel){if(has(3))q.docs=true;if(has(4))q.pre=true;}break;
     case 'help': case 'faq':
       q.panel=q.tab==='helpTab'&&q.panel===action?'':action;q.tab='helpTab';if(q.panel)q[action]=true;break;
-    case 'family': q.family=true;q.tab='booking';break;
+    case 'family': q.forFamily=true;q.tab='booking';break;
     case 'bell': q.remind=true;q.tab=q.visit?'ticket':'booking';break;
     case 'large': case 'passport': case 'income': case 'double': q[action]=!q[action];break;
     case 'arrive': case 'wait': case 'remind': q[action]=true;break;
@@ -268,7 +281,7 @@ function bookingView(q,has) {
     +chip('central','Центральное',branch==='Центральное')+chip('east','Восточное',branch==='Восточное')+'</div>'
     +(branch?'<b>Свободное время · завтра</b><div class="ios-chips">'+chip('slot',branch==='Восточное'?'18:30':'16:30',q.slot)+'</div>':'')
     +(has(12)?chip('double','Добавить вторую услугу к визиту',q.double):'')
-    +(has(11)?chip('family',q.family?'Запись для родственника':'Записать родственника',q.family):'')
+    +(has(11)?chip('family',q.forFamily?'Запись для родственника':'Записать родственника',q.forFamily):'')
     +simButton('book','Подтвердить запись','ios-primary',q.slot?'':'disabled')+'</div>';
 }
 function ticketView(q,has) {
@@ -307,7 +320,7 @@ function testerTask(test,passed){
     [['Запишитесь в Восточное на 18:30.',q.book],['Найдите в «Помощи» список документов или предпроверку.',documents]],
     [['Запишитесь на приём.',q.visit],['В «Талоне» перенесите запись на 19:00.',q.move],['Проверьте напоминание в «Талоне».'+(q.visitedTicket?(test.cards.includes(6)?' Функция доступна.':' Команда не добавила эту функцию.') : ''),q.visitedTicket||q.remind]],
     [['Попробуйте записаться через оператора или за родственника.',q.phone||q.family],['Проверьте кнопку «Аа» вверху справа.',q.triedLarge]],
-    [['Добавьте вторую услугу и подтвердите запись.',q.double&&q.book],['В «Талоне» нажмите «Я на месте · отметить прибытие».',q.arrive]]
+    [['Добавьте вторую услугу и подтвердите запись.',q.visit?.double],['В «Талоне» нажмите «Я на месте · отметить прибытие».',q.arrive]]
   ];
   const tips=[
     'Записаться получится у любой команды. Но если сервис НЕ предупредил про справку о доходах — посетитель придёт зря: снизьте оценку и обязательно напишите об этом в отзыве.',
@@ -350,7 +363,7 @@ function restoreTest(test) {
   const flags=[{book:true},{book:true,[docFlag]:true},{move:true},
     {[test.cards.includes(11)?'family':'phone']:true},{double:true,book:true,arrive:true}][test.scenario];
   if(flags.family)return flags;
-  return {...flags,branch:'Восточное',slot:'18:30',visit:{branch:'Восточное',time:flags.move?'19:00':'18:30'}};
+  return {...flags,branch:'Восточное',slot:'18:30',visit:{branch:'Восточное',time:flags.move?'19:00':'18:30',double:!!flags.double}};
 }
 
 function memberRow([id,m]){
@@ -379,7 +392,7 @@ function host(){
     +(p>0?btn('phase','← Предыдущий этап',p-1):'')+(p<12?btn('preview',s.preview?'Вернуть текущий слайд':'Показать инструкцию следующего этапа')+btn('phase','Начать этап «'+stages[p+1]+'»',p+1,true):'')+'</div>'
     +(p===0?slideBox:'')+'<div class="grid">'+(p>0?section('Вход с телефона',invitation()+link(url('player',true),'Открыть вход ↗')):'')
     +section('Команды · '+s.roster.length+' / 20',tables)+'</div>'+section('ВИП-ложа','<div class="vip-folder">Айсылу Гарифулловна · '+(vip.length?1:0)+' / 1</div>'+pick(vip,memberRow))
-    +(p===6&&act.length>1?checkPanel(a,act):'')+section('Личные оценки · до 10 баллов',grades+btn('csv','Скачать ведомость CSV'));
+    +(p===6?hostExchange(a):'')+(p===6&&act.length>1?checkPanel(a,act):'')+section('Личные оценки · до 10 баллов',grades+btn('csv','Скачать ведомость CSV'));
 }
 
 let audioContext,previousSeconds=null,celebrated=false;
