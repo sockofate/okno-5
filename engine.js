@@ -121,7 +121,7 @@ const winners=p>=11?actTeams.filter(i=>result(s,i).total===best):[];
 const pub={teamStatus,winners,observerSeats:people.filter(x=>x.team===4).map(x=>x.seat),preview:!!s.preview,phase:p,slide:s.slide,started:s.started||0,pausedAt:s.pausedAt||0,spot:s.spot,form:p===12?s.form:'',active:actTeams,roster:people.filter(x=>x.team!==4).map(({team,role,seat})=>({team,role,seat})),ready:s.groups.map(g=>({v:g.v.map(Boolean),review:g.reviews.map(Boolean)})),shown:s.spot>=0?s.groups[s.spot].reviews[p>=9?1:0]?.note||'':'',final:p>=11?s.groups.map(expose):null};
 if(p===10)pub.voteSummary=s.groups.map((g,i)=>({district:districts[i],goal:goals[g.goal],aim:g.aim[1],features:g.v[1]?[...new Set(g.v[1])]:null}));
 if(!m)return pub;
-if(m.team===4)return {...pub,me:m,observer:true,observerTeams:s.groups.map((g,i)=>({
+if(m.team===4)return {...pub,me:m,observer:true,...(p===6?{activeOffers:s.offers||[]}:{}),observerTeams:s.groups.map((g,i)=>({
   ...g,...result(s,i),tradeLog:g.tradeLog||[],members:people.filter(x=>x.team===i).map(({name,role,idea,reflection})=>({name,role,idea,reflection}))
 }))};
 const g=s.groups[m.team];return {...pub,me:m,group:{...g,goal:p>=5?g.goal:null,shock:p>=7?g.shock:null},outgoing:s.offers.find(o=>o.from===m.team)?.to??null,incoming:s.offers.filter(o=>o.to===m.team).map(o=>o.from),test:canDo(s,m,[4])&&[4,9].includes(p)?{team:t,cards:s.groups[t].v[p===9?1:0]||[],scenario:p===9?s.groups[t].goal+1:0,done:!!s.groups[t].reviews[p===9?1:0],review:s.groups[t].reviews[p===9?1:0],draft:g.reviewEdits?.[p===9?1:0]?.team===t?g.reviewEdits[p===9?1:0]:null}:null}}
